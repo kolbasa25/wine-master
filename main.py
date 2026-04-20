@@ -1,3 +1,5 @@
+import os
+import argparse
 import pandas as pd
 from collections import defaultdict
 from datetime import datetime
@@ -20,35 +22,53 @@ def get_year_word(years_count):
     return 'лет'
 
 
-foundation_year = 1920
-current_year = datetime.now().year
-winery_age = current_year - foundation_year
-year_word = get_year_word(winery_age)
+def get_file_path():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        '--data-path',
+        help='Путь к Excel-файлу с данными',
+        default=os.getenv('DATA_PATH', 'wine3.xlsx')
+    )
+    args = parser.parse_args()
+    return args.data_path
 
-excel_data = pd.read_excel('wine3.xlsx').fillna('')
-wines = excel_data.to_dict(orient='records')
 
-wines_by_category = defaultdict(list)
+def main():
+    data_path = get_file_path()
 
-for wine in wines:
-    category = wine.pop('Категория')
-    wines_by_category[category].append(wine)
+    foundation_year = 1920
+    current_year = datetime.now().year
+    winery_age = current_year - foundation_year
+    year_word = get_year_word(winery_age)
 
-jinja_environment = Environment(
-    loader=FileSystemLoader('.'),
-    autoescape=select_autoescape(['html', 'xml'])
-)
+    excel_data = pd.read_excel(data_path).fillna('')
+    wines = excel_data.to_dict(orient='records')
 
-template = jinja_environment.get_template('template.html')
+    wines_by_category = defaultdict(list)
 
-rendered_page = template.render(
-    winery_age=winery_age,
-    year_word=year_word,
-    wines_by_category=dict(wines_by_category)
-)
+    for wine in wines:
+        category = wine.pop('Категория')
+        wines_by_category[category].append(wine)
 
-with open('index.html', 'w', encoding='utf8') as file:
-    file.write(rendered_page)
+    jinja_environment = Environment(
+        loader=FileSystemLoader('.'),
+        autoescape=select_autoescape(['html', 'xml'])
+    )
 
-server = HTTPServer(('0.0.0.0', 8000), SimpleHTTPRequestHandler)
-server.serve_forever()
+    template = jinja_environment.get_template('template.html')
+
+    rendered_page = template.render(
+        winery_age=winery_age,
+        year_word=year_word,
+        wines_by_category=dict(wines_by_category)
+    )
+
+    with open('index.html', 'w', encoding='utf8') as file:
+        file.write(rendered_page)
+
+    server = HTTPServer(('0.0.0.0', 8000), SimpleHTTPRequestHandler)
+    server.serve_forever()
+
+
+if __name__ == '__main__':
+    main()
